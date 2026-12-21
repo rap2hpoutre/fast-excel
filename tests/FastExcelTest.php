@@ -653,6 +653,7 @@ class FastExcelTest extends TestCase
 
         foreach ([collect($rows), $generator] as $data) {
             $file = __DIR__.'/zero-limit.csv';
+
             try {
                 (new FastExcel($data))->limitRows(0)->export($file);
                 $this->assertSame('id', trim(str_replace("\xEF\xBB\xBF", '', file_get_contents($file))));
