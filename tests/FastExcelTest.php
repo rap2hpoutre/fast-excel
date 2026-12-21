@@ -632,6 +632,38 @@ class FastExcelTest extends TestCase
         ]), $collection);
     }
 
+    public function testZeroRowLimitOnImport(): void
+    {
+        $file = __DIR__.'/test1.xlsx';
+        $this->assertCount(0, (new FastExcel())->limitRows(0)->import($file));
+    }
+
+    public function testZeroRowLimitOnLazyImport(): void
+    {
+        $file = __DIR__.'/test1.xlsx';
+        $this->assertSame([], (new FastExcel())->limitRows(0)->importLazy($file)->all());
+    }
+
+    public function testZeroRowLimitOnExport(): void
+    {
+        $rows = [['id' => 1]];
+        $generator = (function () use ($rows) {
+            yield from $rows;
+        })();
+
+        foreach ([collect($rows), $generator] as $data) {
+            $file = __DIR__.'/zero-limit.csv';
+            try {
+                (new FastExcel($data))->limitRows(0)->export($file);
+                $this->assertSame('id', trim(str_replace("\xEF\xBB\xBF", '', file_get_contents($file))));
+            } finally {
+                if (file_exists($file)) {
+                    unlink($file);
+                }
+            }
+        }
+    }
+
     /**
      * limitRows() stops the eager import after N data rows (headers excluded).
      *

@@ -410,6 +410,10 @@ trait Exportable
             $this->writeHeader($writer, $collection->first());
         }
 
+        if ($this->end_row === 0) {
+            return;
+        }
+
         $use_styles = $this->rows_style || $this->column_styles || $this->escape_formulas;
 
         $written = 0;
@@ -464,6 +468,10 @@ trait Exportable
 
             if ($this->with_header && $written === 0) {
                 $this->writeHeader($writer, $item);
+            }
+
+            if ($this->end_row === 0) {
+                break;
             }
 
             $this->writeRow($writer, $this->createRow($item, $this->rows_style, $this->column_styles));
