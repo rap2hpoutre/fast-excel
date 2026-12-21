@@ -487,6 +487,10 @@ trait Importable
      */
     private function importSheet(SheetInterface $sheet, ?callable $callback = null)
     {
+        if ($this->end_row === 0) {
+            return [];
+        }
+
         $headers = [];
         $collection = [];
         $count_header = 0;
@@ -530,6 +534,10 @@ trait Importable
      */
     private function importSheetGenerator(SheetInterface $sheet, ?callable $callback = null): \Generator
     {
+        if ($this->end_row === 0) {
+            return;
+        }
+
         $headers = [];
         $count_header = 0;
         $count_rows = 0;
