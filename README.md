@@ -19,6 +19,10 @@ Install via composer:
 composer require rap2hpoutre/fast-excel
 ```
 
+FastExcel works with OpenSpout 4 and 5. Composer installs OpenSpout 5 on PHP 8.4
+and above, and OpenSpout 4 on older PHP versions. See
+[OpenSpout 4 and 5](#openspout-4-and-5) for the differences.
+
 Export a Model to `.xlsx` file:
 
 ```php
@@ -532,6 +536,45 @@ $users = collect([
 
 (new FastExcel($users))->export('users.xlsx');
 ```
+
+### OpenSpout 4 and 5
+
+The FastExcel API is the same with both versions, but the OpenSpout objects you
+pass to it are not. In OpenSpout 5 styles and options are immutable: build them
+with constructor arguments instead of setters.
+
+```php
+use OpenSpout\Common\Entity\Style\Style;
+
+// OpenSpout 4
+$style = (new Style())->setFontBold()->setFontSize(15);
+
+// OpenSpout 5
+$style = new Style(fontBold: true, fontSize: 15);
+```
+
+For the same reason, return the new options from `configureOptionsUsing` when you
+change a property (`setColumnWidth()` works as before with both versions):
+
+```php
+use OpenSpout\Reader\XLSX\Options;
+
+// OpenSpout 4
+(new FastExcel)->configureOptionsUsing(function ($options) {
+    $options->SHOULD_FORMAT_DATES = true;
+})->import('file.xlsx');
+
+// OpenSpout 5
+(new FastExcel)->configureOptionsUsing(function ($options) {
+    return new Options(SHOULD_FORMAT_DATES: true);
+})->import('file.xlsx');
+```
+
+The style examples in this README use the OpenSpout 4 syntax.
+
+OpenSpout 4 does not receive a fix for
+[GHSA-84qc-g7hh-cwgg](https://github.com/openspout/openspout/security/advisories/GHSA-84qc-g7hh-cwgg).
+If you import untrusted `xlsx` or `ods` files, use PHP 8.4 or above with OpenSpout 5.
 
 ## Why?
 
