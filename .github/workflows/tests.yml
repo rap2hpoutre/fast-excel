@@ -37,6 +37,8 @@ jobs:
         with:
           dependency-versions: "${{ matrix.stability }}"
           composer-options: "--prefer-dist --no-cache"
+        env:
+          COMPOSER_NO_SECURITY_BLOCKING: ${{ matrix.php < 8.4 && '1' || '0' }}
 
 
       - name: Run test suite
