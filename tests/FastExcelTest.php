@@ -504,6 +504,38 @@ class FastExcelTest extends TestCase
     }
 
     /**
+     * withSheetContext() passes the sheet name to the importLazy callback too,
+     * like it does for import and importSheets.
+     *
+     * @throws \OpenSpout\Common\Exception\IOException
+     * @throws \OpenSpout\Common\Exception\InvalidArgumentException
+     * @throws \OpenSpout\Common\Exception\UnsupportedTypeException
+     * @throws \OpenSpout\Reader\Exception\ReaderNotOpenedException
+     * @throws \OpenSpout\Writer\Exception\WriterNotOpenedException
+     */
+    public function testImportLazyWithSheetContext()
+    {
+        $collections = [
+            'Users'    => collect([['name' => 'Jane'], ['name' => 'John']]),
+            'Projects' => collect([['name' => 'Alpha']]),
+        ];
+        $file = __DIR__.'/test_lazy_sheet_context.xlsx';
+        (new FastExcel(new SheetCollection($collections)))->export($file);
+
+        $tagRow = function ($sheetName, $row) {
+            return $row + ['_sheet' => $sheetName];
+        };
+
+        $lazy = (new FastExcel())->withSheetContext()->sheet('Projects')->importLazy($file, $tagRow)->all();
+        $eager = (new FastExcel())->withSheetContext()->sheet('Projects')->import($file, $tagRow)->all();
+
+        $this->assertSame([['name' => 'Alpha', '_sheet' => 'Projects']], $lazy);
+        $this->assertSame($eager, $lazy);
+
+        unlink($file);
+    }
+
+    /**
      * @throws \OpenSpout\Common\Exception\IOException
      * @throws \OpenSpout\Common\Exception\InvalidArgumentException
      * @throws \OpenSpout\Common\Exception\UnsupportedTypeException
