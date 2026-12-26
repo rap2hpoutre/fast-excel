@@ -260,6 +260,8 @@ $sheets = (new FastExcel)
     });
 ```
 
+It works the same way with the callback of `import` and `importLazy`.
+
 ### Export large collections (low memory)
 
 Passing a materialized collection (`User::all()`, `->get()`, `collect([...])`) loads every

@@ -532,6 +532,7 @@ trait Importable
     {
         $headers = [];
         $count_header = 0;
+        $sheetName = $sheet->getName();
         $count_rows = 0;
 
         foreach ($sheet->getRowIterator() as $key => $rowAsObject) {
@@ -541,7 +542,7 @@ trait Importable
             }
 
             if ($callback) {
-                $result = $callback($current);
+                $result = $this->with_sheet_context ? $callback($sheetName, $current) : $callback($current);
                 if ($result) {
                     yield $result;
                 }
