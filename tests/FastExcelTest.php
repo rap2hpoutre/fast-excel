@@ -41,6 +41,35 @@ class FastExcelTest extends TestCase
     }
 
     /**
+     * Column styles must also reach the rows of a generator or a cursor. There
+     * the column name works as a key too.
+     *
+     * @throws IOException
+     * @throws \OpenSpout\Writer\Exception\WriterNotOpenedException
+     * @throws \OpenSpout\Reader\Exception\ReaderNotOpenedException
+     * @throws \OpenSpout\Common\Exception\UnsupportedTypeException
+     * @throws \OpenSpout\Common\Exception\InvalidArgumentException
+     */
+    public function testExportGeneratorWithDates()
+    {
+        $rows = [
+            ['name' => 'anna', 'start' => new \DateTimeImmutable('2026-12-24')],
+            ['name' => 'ben', 'start' => new \DateTimeImmutable('2026-12-28')],
+        ];
+        $file = $this->tempXlsx('generator-dates');
+
+        foreach ([1, 'start'] as $column) {
+            (new FastExcel((fn () => yield from $rows)()))
+                ->setColumnStyles([
+                    $column => (new Style())->setFormat('dd/mm/yyyy'),
+                ])
+                ->export($file);
+
+            $this->assertEquals($rows, (new FastExcel())->import($file)->all());
+        }
+    }
+
+    /**
      * A row value may be an OpenSpout Cell instance; it must be written
      * through as-is instead of being dropped or stringified.
      *

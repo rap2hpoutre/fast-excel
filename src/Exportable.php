@@ -448,6 +448,7 @@ trait Exportable
     {
         $hasRows = false;
         $written = 0;
+        $column_styles = $this->column_styles;
 
         foreach ($generator as $item) {
             if ($callback) {
@@ -462,11 +463,19 @@ trait Exportable
             $item = $this->transformRow($item);
             $item = $this->removeHiddenColumns($item);
 
-            if ($this->with_header && $written === 0) {
-                $this->writeHeader($writer, $item);
+            if ($written === 0) {
+                if ($this->with_header) {
+                    $this->writeHeader($writer, $item);
+                }
+
+                // Column styles are keyed by position, but these rows are keyed
+                // by column name: make each style available under its name too.
+                foreach (array_keys($item) as $position => $name) {
+                    $column_styles[$name] ??= $this->column_styles[$position] ?? null;
+                }
             }
 
-            $this->writeRow($writer, $this->createRow($item, $this->rows_style, $this->column_styles));
+            $this->writeRow($writer, $this->createRow($item, $this->rows_style, $column_styles));
             $written++;
             if ($this->end_row !== null && $written >= $this->end_row) {
                 break;
