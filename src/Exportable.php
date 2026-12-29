@@ -403,7 +403,9 @@ trait Exportable
             return;
         }
 
-        // Prepare collection (i.e remove non-string)
+        // Prepare a copy of the collection (i.e remove non-string): the given
+        // one belongs to the caller.
+        $collection = clone $collection;
         $this->prepareCollection($collection);
         // Add header row.
         if ($this->with_header) {
