@@ -572,9 +572,9 @@ use OpenSpout\Reader\XLSX\Options;
 
 The style examples in this README use the OpenSpout 4 syntax.
 
-OpenSpout 4 does not receive a fix for
+If you import untrusted `xlsx` or `ods` files, use OpenSpout 4.33.1 or above (PHP 8.3+)
+or 5.16.1 or above (PHP 8.4+). Older versions are affected by
 [GHSA-84qc-g7hh-cwgg](https://github.com/openspout/openspout/security/advisories/GHSA-84qc-g7hh-cwgg).
-If you import untrusted `xlsx` or `ods` files, use PHP 8.4 or above with OpenSpout 5.
 
 ## Why?
 
