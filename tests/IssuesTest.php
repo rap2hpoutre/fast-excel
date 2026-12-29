@@ -1181,6 +1181,20 @@ class IssuesTest extends TestCase
     }
 
     /**
+     * The same must hold without a callback: models stay models, and values
+     * that cannot be written (null, booleans) stay in the source collection.
+     */
+    public function testIssue423ExportWithoutCallbackDoesNotMutateSourceCollection()
+    {
+        $user = new User(['name' => 'anna', 'email' => null]);
+        $data = collect([$user, ['name' => 'ben', 'days' => null, 'active' => true]]);
+
+        (new FastExcel($data))->export($this->tempXlsx('issue423_no_mutate'));
+
+        $this->assertSame([$user, ['name' => 'ben', 'days' => null, 'active' => true]], $data->all());
+    }
+
+    /**
      * Multi-sheet export where every row on a sheet gets filtered out must
      * still produce a valid, placeholder-backed sheet rather than a corrupt
      * file or a crash.
