@@ -418,11 +418,7 @@ trait Exportable
         // they are written, instead of materializing them all up front.
         foreach ($collection as $values) {
             // Row::fromValues works only with arrays
-            if (!is_array($values)) {
-                $values = $values->toArray();
-            }
-
-            $values = $this->removeHiddenColumns($values);
+            $values = $this->removeHiddenColumns($this->rowToArray($values));
 
             if ($use_styles) {
                 // Column styles are matched against the value keys; use positional
@@ -498,9 +494,26 @@ trait Exportable
             return;
         }
 
-        $row = is_array($first_row) ? $first_row : $first_row->toArray();
-        $keys = array_keys($this->removeHiddenColumns($row));
+        $keys = array_keys($this->removeHiddenColumns($this->rowToArray($first_row)));
         $this->writeRow($writer, $this->createRow($keys, $this->header_style, $this->header_column_styles));
+    }
+
+    /**
+     * Rows are arrays, objects with a toArray() method such as models, or the
+     * stdClass rows of DB::table() and DB::select(). Other objects are not
+     * cast, because that would also export their private properties.
+     *
+     * @param array|object $row
+     *
+     * @return array
+     */
+    private function rowToArray($row): array
+    {
+        if (is_array($row)) {
+            return $row;
+        }
+
+        return $row instanceof \stdClass ? (array) $row : $row->toArray();
     }
 
     /**

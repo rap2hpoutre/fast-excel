@@ -1282,4 +1282,27 @@ class IssuesTest extends TestCase
 
         unlink($file);
     }
+
+    /**
+     * DB::table() and DB::select() return stdClass rows. They could only be
+     * exported when the first row had a value that is not a string. Rows with
+     * a toArray() method, like a Collection, must keep working next to them.
+     */
+    public function testIssue317StdClassRowsWithOnlyStrings()
+    {
+        $rows = [
+            (object) ['name' => 'anna', 'email' => 'anna@example.com'],
+            (object) ['name' => 'ben', 'email' => 'ben@example.com'],
+        ];
+        $file = $this->tempXlsx('issue317');
+
+        foreach ([collect($rows), $rows, [collect($rows[0]), $rows[1]]] as $data) {
+            (new FastExcel($data))->export($file);
+
+            $this->assertSame([
+                ['name' => 'anna', 'email' => 'anna@example.com'],
+                ['name' => 'ben', 'email' => 'ben@example.com'],
+            ], (new FastExcel())->import($file)->all());
+        }
+    }
 }
