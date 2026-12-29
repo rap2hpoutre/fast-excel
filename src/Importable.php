@@ -378,7 +378,7 @@ trait Importable
      */
     private function rowValues(Row $rowAsObject): array
     {
-        $cells = $rowAsObject->getCells();
+        $cells = OpenSpoutCompat::cells($rowAsObject);
 
         if ($this->only_columns !== null) {
             return array_map(function (int $column) use ($cells) {

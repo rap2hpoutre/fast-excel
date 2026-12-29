@@ -12,7 +12,6 @@ use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\Common\AbstractOptions;
 use OpenSpout\Writer\WriterInterface;
-use OpenSpout\Writer\XLSX\Entity\SheetView;
 use OpenSpout\Writer\XLSX\Options as XlsxOptions;
 use OpenSpout\Writer\XLSX\Writer;
 use Traversable;
@@ -80,6 +79,9 @@ trait Exportable
      * @var array<int, float>
      */
     private $auto_size_widths = [];
+
+    /** @var StyleMerger|null */
+    private $style_merger = null;
 
     /**
      * @param AbstractOptions $options
@@ -283,9 +285,7 @@ trait Exportable
         $this->auto_size_widths = [];
 
         if ($this->right_to_left && $writer instanceof Writer) {
-            $sheetView = new SheetView();
-            $sheetView->setRightToLeft(true);
-            $writer->getCurrentSheet()->setSheetView($sheetView);
+            $writer->getCurrentSheet()->setSheetView(OpenSpoutCompat::rightToLeftSheetView());
         }
 
         // It can export one sheet (Collection) or N sheets (SheetCollection)
@@ -311,9 +311,7 @@ trait Exportable
                 $writer->addNewSheetAndMakeItCurrent();
             }
             if ($this->right_to_left && $writer instanceof Writer) {
-                $sheetView = new SheetView();
-                $sheetView->setRightToLeft(true);
-                $writer->getCurrentSheet()->setSheetView($sheetView);
+                $writer->getCurrentSheet()->setSheetView(OpenSpoutCompat::rightToLeftSheetView());
             }
         }
         $writer->close();
@@ -330,6 +328,10 @@ trait Exportable
         };
 
         $this->setOptions($options);
+
+        $this->style_merger = OpenSpoutCompat::hasImmutableEntities()
+            ? new StyleMerger($options->FALLBACK_STYLE ?? null)
+            : null;
 
         if (is_callable($this->writer_configurator ?? null)) {
             $writer = call_user_func($this->writer_configurator, $options, $extension);
@@ -644,7 +646,13 @@ trait Exportable
         // Fast path: no pre-built cells and no escaping, let OpenSpout build
         // the cells from the scalar values.
         if (!$this->escape_formulas && !$this->rowHasCell($values)) {
-            return Row::fromValuesWithStyles($values, $rows_style, $column_styles);
+            if ($this->style_merger === null) {
+                return Row::fromValuesWithStyles($values, $rows_style, $column_styles);
+            }
+
+            if ($rows_style === null && $column_styles === []) {
+                return Row::fromValues($values);
+            }
         }
 
         return $this->buildRowFromCells($values, $rows_style, $column_styles);
@@ -665,8 +673,15 @@ trait Exportable
         $cells = [];
         foreach ($values as $key => $value) {
             $style = $column_styles[$key] ?? null;
+            if ($this->style_merger !== null) {
+                $style = $this->style_merger->merge(
+                    $value instanceof Cell ? $value->style : $style,
+                    $rows_style
+                );
+            }
+
             if ($value instanceof Cell) {
-                $cells[] = $value;
+                $cells[] = $this->style_merger !== null && $style !== null ? $value->withStyle($style) : $value;
             } elseif ($this->escape_formulas && is_string($value)) {
                 $cells[] = new StringCell($value, $style);
             } else {
@@ -674,7 +689,7 @@ trait Exportable
             }
         }
 
-        return new Row($cells, $rows_style);
+        return $this->style_merger === null ? new Row($cells, $rows_style) : new Row($cells);
     }
 
     /**
@@ -713,21 +728,21 @@ trait Exportable
      */
     private function measureRow(Row $row): void
     {
-        $row_style = $row->getStyle();
+        $row_style = OpenSpoutCompat::rowStyle($row);
 
-        foreach ($row->getCells() as $index => $cell) {
-            $cell_style = $cell->getStyle();
+        foreach (OpenSpoutCompat::cells($row) as $index => $cell) {
+            $cell_style = OpenSpoutCompat::cellStyle($cell);
 
             // Excel's AutoFit leaves wrapped columns alone and grows the row
             // height instead; do the same rather than undoing the wrap.
-            if ($cell_style->shouldWrapText() || $row_style->shouldWrapText()) {
+            if (OpenSpoutCompat::wrapsText($cell_style) || OpenSpoutCompat::wrapsText($row_style)) {
                 continue;
             }
 
             // A cell only carries a font of its own when one was set on it;
             // otherwise the row's font applies, which is where headerStyle()
             // and rowsStyle() land.
-            $font = $cell_style->shouldApplyFont() ? $cell_style : $row_style;
+            $font = OpenSpoutCompat::appliesFont($cell_style) ? $cell_style : $row_style;
             $width = $this->cellDisplayLength($cell) * $this->fontScale($font);
 
             if ($width > ($this->auto_size_widths[$index] ?? 0.0)) {
@@ -741,15 +756,16 @@ trait Exportable
      * Calibri is a few percent wider, and a larger font scales roughly with its
      * size, since column width is expressed in characters of the normal font.
      */
-    private function fontScale(Style $style): float
+    private function fontScale(?Style $style): float
     {
-        $scale = $style->isFontBold() ? 1.08 : 1.0;
-
-        if ($style->hasSetFontSize() && $style->getFontSize() > 0) {
-            $scale *= $style->getFontSize() / XlsxOptions::DEFAULT_FONT_SIZE;
+        if ($style === null) {
+            return 1.0;
         }
 
-        return $scale;
+        $scale = OpenSpoutCompat::isFontBold($style) ? 1.08 : 1.0;
+        $font_size = OpenSpoutCompat::fontSize($style);
+
+        return $font_size > 0 ? $scale * $font_size / XlsxOptions::DEFAULT_FONT_SIZE : $scale;
     }
 
     /**

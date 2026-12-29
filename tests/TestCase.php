@@ -2,7 +2,11 @@
 
 namespace Rap2hpoutre\FastExcel\Tests;
 
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Common\Entity\Style\Style;
 use PHPUnit\Framework\TestCase as BaseTestCase;
+use Rap2hpoutre\FastExcel\OpenSpoutCompat;
 
 /**
  * Class TestCase.
@@ -53,5 +57,35 @@ class TestCase extends BaseTestCase
         $this->tempFiles[] = $path;
 
         return $path;
+    }
+
+    /**
+     * @param array<string, mixed> $properties
+     */
+    protected function style(array $properties): Style
+    {
+        if (OpenSpoutCompat::hasImmutableEntities()) {
+            return new Style(...$properties);
+        }
+
+        $style = new Style();
+        foreach ($properties as $name => $value) {
+            $style->{'set'.ucfirst($name)}($value);
+        }
+
+        return $style;
+    }
+
+    /**
+     * @param array<int, mixed> $values
+     * @param array<int, Style> $styles
+     */
+    protected function styledRow(array $values, array $styles): Row
+    {
+        return new Row(array_map(
+            fn ($value, $key) => Cell::fromValue($value, $styles[$key] ?? null),
+            $values,
+            array_keys($values)
+        ));
     }
 }

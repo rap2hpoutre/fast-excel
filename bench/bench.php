@@ -36,7 +36,9 @@ $json = in_array('--json', $argv, true);
 $dir = sys_get_temp_dir().'/fastexcel-bench-'.getmypid();
 mkdir($dir);
 
-$style = (new Style())->setFontBold();
+$style = method_exists(Style::class, 'setFontBold')
+    ? (new Style())->setFontBold()
+    : new Style(fontBold: true);
 
 $results = [];
 

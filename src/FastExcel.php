@@ -376,22 +376,21 @@ class FastExcel
      */
     protected function setOptions(&$options)
     {
-        if ($options instanceof CsvReaderOptions || $options instanceof CsvWriterOptions) {
-            $options->FIELD_DELIMITER = $this->csv_configuration['delimiter'];
-            $options->FIELD_ENCLOSURE = $this->csv_configuration['enclosure'];
-            if ($options instanceof CsvReaderOptions) {
-                $options->ENCODING = $this->csv_configuration['encoding'];
-            }
-            if ($options instanceof CsvWriterOptions) {
-                $options->SHOULD_ADD_BOM = $this->csv_configuration['bom'];
-            }
+        if ($options instanceof CsvReaderOptions) {
+            $options = OpenSpoutCompat::csvReaderOptions($options, $this->csv_configuration);
+        } elseif ($options instanceof CsvWriterOptions) {
+            $options = OpenSpoutCompat::csvWriterOptions($options, $this->csv_configuration);
         }
 
         if (is_callable($this->options_configurator)) {
-            call_user_func(
+            $configured = call_user_func(
                 $this->options_configurator,
                 $options
             );
+
+            if ($configured instanceof $options) {
+                $options = $configured;
+            }
         }
     }
 }

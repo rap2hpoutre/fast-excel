@@ -3,8 +3,9 @@
 namespace Rap2hpoutre\FastExcel\Tests;
 
 use Illuminate\Support\Collection;
-use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Common\Entity\Cell;
 use Rap2hpoutre\FastExcel\FastExcel;
+use Rap2hpoutre\FastExcel\OpenSpoutCompat;
 use Rap2hpoutre\FastExcel\SheetCollection;
 use ZipArchive;
 
@@ -497,7 +498,7 @@ class IssuesTest extends TestCase
         foreach ($reader->getSheetIterator() as $sheet) {
             $rows = [];
             foreach ($sheet->getRowIterator() as $row) {
-                $rows[] = array_map(fn ($cell) => $cell->getValue(), $row->getCells());
+                $rows[] = array_map(fn ($cell) => $cell->getValue(), OpenSpoutCompat::cells($row));
             }
             $sheets[$sheet->getName()] = $rows;
         }
@@ -889,7 +890,7 @@ class IssuesTest extends TestCase
 
         (new FastExcel(collect([['c' => str_repeat('y', 80)]])))
             ->withoutHeaders()
-            ->rowsStyle((new Style())->setShouldWrapText())
+            ->rowsStyle($this->style(['shouldWrapText' => true]))
             ->autoSizeColumns()
             ->export($file);
 
@@ -1281,5 +1282,84 @@ class IssuesTest extends TestCase
         $this->assertCount(2, $sheet2);
 
         unlink($file);
+    }
+
+    /**
+     * @see https://github.com/rap2hpoutre/fast-excel/issues/428
+     */
+    public function testIssue428ColumnStyleKeepsRowStyle()
+    {
+        $file = $this->tempXlsx('issue428');
+
+        (new FastExcel(collect([['date' => new \DateTimeImmutable('2026-01-02'), 'name' => 'John']])))
+            ->withoutHeaders()
+            ->rowsStyle($this->style(['fontBold' => true]))
+            ->setColumnStyles([0 => $this->style(['format' => 'mm/dd/yyyy'])])
+            ->export($file);
+
+        $styled = $this->cellFormat($file, 'A1');
+        $this->assertTrue($styled['bold']);
+        $this->assertSame('mm/dd/yyyy', $styled['format']);
+        $this->assertSame(['Calibri', '12'], [$styled['font'], $styled['size']]);
+
+        $plain = $this->cellFormat($file, 'B1');
+        $this->assertTrue($plain['bold']);
+        $this->assertNull($plain['format']);
+    }
+
+    public function testIssue428CellInstanceKeepsRowStyle()
+    {
+        $file = $this->tempXlsx('issue428-cell');
+        $cell = Cell::fromValue('paid', $this->style(['fontItalic' => true]));
+
+        (new FastExcel(collect([['note' => $cell]])))
+            ->withoutHeaders()
+            ->rowsStyle($this->style(['fontBold' => true]))
+            ->export($file);
+
+        $format = $this->cellFormat($file, 'A1');
+        $this->assertTrue($format['bold']);
+        $this->assertTrue($format['italic']);
+    }
+
+    public function testIssue428AutoSizeUsesRowFontSize()
+    {
+        $file = $this->tempXlsx('issue428-autosize');
+
+        (new FastExcel(collect([['name' => 'ten chars!']])))
+            ->withoutHeaders()
+            ->rowsStyle($this->style(['fontBold' => true, 'fontSize' => 24]))
+            ->autoSizeColumns()
+            ->export($file);
+
+        $this->assertStringContainsString('<col min="1" max="1" width="23.6"', $this->columnsFragment($file));
+    }
+
+    /**
+     * @return array{bold: bool, italic: bool, font: string, size: string, format: string|null}
+     */
+    private function cellFormat(string $file, string $reference): array
+    {
+        $zip = new ZipArchive();
+        $zip->open($file);
+        $sheet = simplexml_load_string($zip->getFromName('xl/worksheets/sheet1.xml'));
+        $styles = simplexml_load_string($zip->getFromName('xl/styles.xml'));
+        $zip->close();
+
+        $sheet->registerXPathNamespace('x', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
+        $styles->registerXPathNamespace('x', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
+
+        $style_id = (int) $sheet->xpath("//x:c[@r='$reference']")[0]['s'];
+        $xf = $styles->cellXfs->xf[$style_id];
+        $font = $styles->fonts->font[(int) $xf['fontId']];
+        $format = $styles->xpath("//x:numFmt[@numFmtId='{$xf['numFmtId']}']");
+
+        return [
+            'bold'   => isset($font->b),
+            'italic' => isset($font->i),
+            'font'   => (string) $font->name['val'],
+            'size'   => (string) $font->sz['val'],
+            'format' => $format ? (string) $format[0]['formatCode'] : null,
+        ];
     }
 }

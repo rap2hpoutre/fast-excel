@@ -32,6 +32,10 @@ jobs:
           coverage: none
 
 
+      - name: Allow the unpatched dependencies required by PHP < 8.3
+        if: matrix.php < 8.3
+        run: composer config --json policy.advisories.ignore '["openspout/openspout", "nesbot/carbon"]'
+
       - name: Install dependencies
         uses: "ramsey/composer-install@v2"
         with:
